@@ -22,6 +22,7 @@ export type CloudMessage = {
   created_at?: string
   quotation?: any
   product_results?: any[]
+  feedback?: 'up' | 'down' | null
 }
 
 export type CloudSession = {
@@ -47,6 +48,7 @@ function withDecodedExtras<T extends CloudMessage>(item: T): T {
     content: decoded.content,
     quotation: item.quotation || decoded.quotation,
     product_results: item.product_results || decoded.product_results,
+    feedback: item.feedback || decoded.feedback,
   }
 }
 

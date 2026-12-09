@@ -8,6 +8,13 @@ import { useStore } from '@/lib/store'
 import { mapSupabaseUser, persistVendorProfile, resolveVendorAccess, useAuth } from '@/lib/auth'
 import { getAccessToken } from '@/lib/sessionToken'
 import { isSupabaseConfigured } from '@/lib/supabaseClient'
+import {
+  isUnreachableAuthError,
+  messageForAuthError,
+  missingAuthConfigMessage,
+  supabaseAuthReachable,
+  supabaseUnreachableMessage,
+} from '@/lib/authErrors'
 import { showToast } from '@/lib/toast'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
@@ -17,6 +24,7 @@ export default function LoginPage() {
  const [email, setEmail] = useState('')
  const [password, setPassword] = useState('')
  const [isLoading, setIsLoading] = useState(false)
+ const [authHostOk, setAuthHostOk] = useState<boolean | null>(null)
  const router = useRouter()
  const { isAuthenticated, authReady, user } = useAuth()
  const { setUser } = useStore()
@@ -29,6 +37,17 @@ export default function LoginPage() {
  // Store redirect for after login
  sessionStorage.setItem('redirect_after_login', redirect)
  }
+ }, [])
+
+ useEffect(() => {
+   if (!isSupabaseConfigured) return
+   let cancelled = false
+   void supabaseAuthReachable().then((ok) => {
+     if (!cancelled) setAuthHostOk(ok)
+   })
+   return () => {
+     cancelled = true
+   }
  }, [])
 
  const goHome = (isVendor: boolean) => {
@@ -74,7 +93,7 @@ export default function LoginPage() {
  const handleLogin = async (e: React.FormEvent) => {
  e.preventDefault()
  if (!isSupabaseConfigured) {
-  showToast('Sign-in is not configured on this site. Add the live Supabase URL and publishable key in Vercel, then redeploy.', 'error')
+  showToast(missingAuthConfigMessage(), 'error')
   return
  }
  setIsLoading(true)
@@ -142,33 +161,15 @@ export default function LoginPage() {
  goHome(Boolean(isVendor))
  } catch (err: any) {
  console.error('Login error:', err)
- let message = 'Login failed'
- const status = Number(err?.status || err?.code || err?.response?.status || 0)
- const raw = String(err?.message || err?.error_description || err?.name || '')
- const name = String(err?.name || '')
- 
- if (raw.includes('Invalid login credentials')) {
- message = 'Invalid email or password. Please try again.'
- } else if (raw.includes('Email not confirmed')) {
- message = 'Please check your email and confirm your account before signing in.'
- } else if (/invalid api key|jwt|not a valid api key/i.test(raw)) {
- message = 'This site is using the wrong Supabase API key. Update the Vercel publishable key to match the live project, then redeploy.'
- } else if (
-  status === 503 ||
-  status === 502 ||
-  status === 504 ||
-  name === 'AuthRetryableFetchError' ||
-  /HTTP 503|upstream connect|service unavailable|failed to fetch|network request failed/i.test(raw)
- ) {
- message = 'Could not reach sign-in. Confirm this Vercel domain is allowed on your Supabase publishable key, then try again.'
- } else if (/network|fetch/i.test(raw)) {
- message = 'Network error. Please check your internet connection and try again.'
- } else if (raw) {
- message = raw
- } else if (err?.response?.data?.detail) {
- message = err.response.data.detail
+ let reachable: boolean | null = authHostOk
+ if (reachable == null && isUnreachableAuthError(err)) {
+   reachable = await supabaseAuthReachable()
+   setAuthHostOk(reachable)
  }
- 
+ const message =
+   err?.response?.data?.detail && !isUnreachableAuthError(err)
+     ? String(err.response.data.detail)
+     : messageForAuthError(err, reachable)
  showToast(message, 'error')
  } finally {
  setIsLoading(false)
@@ -191,8 +192,13 @@ export default function LoginPage() {
  create a new account
  </Link>
  </p>
+ {authHostOk === false && (
+   <p className="mt-4 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+     {supabaseUnreachableMessage()}
+   </p>
+ )}
  </div>
- <form className="mt-8 space-y-6" onSubmit={handleLogin}>
+ <form className="mt-8 space-y-6" method="post" onSubmit={handleLogin}>
  <div className="space-y-4">
  <Input
  label="Email"

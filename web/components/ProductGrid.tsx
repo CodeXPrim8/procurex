@@ -8,9 +8,10 @@ interface ProductGridProps {
  products: any[]
  viewMode: 'grid' | 'list'
  onViewModeChange: (mode: 'grid' | 'list') => void
+ onSelect?: (product: any) => void
 }
 
-export default function ProductGrid({ products, viewMode, onViewModeChange }: ProductGridProps) {
+export default function ProductGrid({ products, viewMode, onViewModeChange, onSelect }: ProductGridProps) {
  if (products.length === 0) {
  return (
  <div className="text-center py-12">
@@ -47,14 +48,14 @@ export default function ProductGrid({ products, viewMode, onViewModeChange }: Pr
  {viewMode === 'grid' ? (
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
  {products.map((product) => (
- <ProductCard key={product.id} product={product} />
+ <ProductCard key={product.id} product={product} onSelect={onSelect} />
  ))}
  </div>
  ) : (
  <div className="space-y-4">
  {products.map((product) => (
  <div key={product.id} className="bg-[#2f2f2f] border border-[#2f2f2f] rounded-lg p-4">
- <ProductCard product={product} />
+ <ProductCard product={product} onSelect={onSelect} />
  </div>
  ))}
  </div>

@@ -53,9 +53,13 @@ Thumbs.db
 .expo/
 .expo-shared/
 
-# Quotations
-quotations/
+# Generated quotation PDFs (not the Next.js /quotations app routes)
+backend/quotations/
 *.pdf
+
+# Local Hyperframes /brag renders
+brag-output/
+brag-output-*/
 
 # Logs
 logs/

@@ -27,6 +27,7 @@ from ..services.quotation_service import quote_from_catalog
 from ..services.business_service import ensure_default_business, get_business
 from ..models.business import BusinessClient, ClientRequest
 from ..services.buyer_memory import format_notes, get_memory, remember_search, remembered_product_names, search_bias
+from ..services.chat_feedback import format_feedback_notes, record_feedback
 from ..services.chat_title import (
     natural_chat_title,
     should_replace_title,
@@ -101,6 +102,30 @@ class ChatReplyIn(BaseModel):
     business_id: Optional[int] = None
     client_id: Optional[int] = None
     request_id: Optional[int] = None
+
+
+class ChatFeedbackIn(BaseModel):
+    rating: Optional[str] = None
+    content: str
+    session_id: Optional[str] = None
+    message_id: Optional[int] = None
+
+
+@router.post("/feedback")
+async def save_reply_feedback(
+    payload: ChatFeedbackIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rating = record_feedback(
+        db,
+        current_user.id,
+        rating=payload.rating,
+        content=payload.content,
+        session_key=payload.session_id,
+        message_id=payload.message_id,
+    )
+    return {"rating": rating}
 
 
 @router.post("/speak")
@@ -189,6 +214,9 @@ def _apply_buyer_notes(db: Session, user_id: Optional[int]) -> object:
     names = remembered_product_names(db, row)
     if names:
         notes = (notes + " Recently matched listings: " + ", ".join(names) + ".").strip()
+    feedback = format_feedback_notes(db, user_id)
+    if feedback:
+        notes = (notes + " " + feedback).strip()
     return buyer_memory_notes.set(notes or None)
 
 
@@ -221,18 +249,23 @@ def _quote_quantity(text: str, context: Optional[List[dict]] = None) -> int:
             if (item or {}).get("role") == "user":
                 sources.append(str((item or {}).get("content") or ""))
                 break
+    # Labeled counts first. The loose "N laptops" form is 1-99 only so model
+    # numbers like Latitude 5540 are not treated as an order quantity.
     patterns = (
-        r"\b(?:qty|quantity)\s*[:=]?\s*(\d{1,4})\b",
-        r"\b(\d{1,4})\s*(?:units?|pcs|pieces)\b",
-        r"\b(\d{1,4})\s*[x×]\s*(?:units?|pcs|pieces|laptops?|phones?|notebooks?|items?)\b",
-        r"\b(\d{1,4})\s+(?:laptops?|notebooks?|computers?|phones?|tablets?|monitors?|printers?)\b",
+        (r"\b(?:qty|quantity)\s*[:=]?\s*(\d{1,4})\b", 1000),
+        (r"\b(\d{1,4})\s*(?:units?|pcs|pieces)\b", 1000),
+        (r"\b(\d{1,4})\s*[x×]\s*(?:units?|pcs|pieces|laptops?|phones?|notebooks?|items?)\b", 1000),
+        (r"\b(?:need|want|order|buy|get)\s+(\d{1,3})\b", 999),
+        (r"\b([1-9]\d?)\s+(?:laptops?|notebooks?|computers?|phones?|tablets?|monitors?|printers?)\b", 99),
     )
+    model_prefix = re.compile(r"(latitude|thinkpad|elitebook|macbook|model|sku)\s*$", re.I)
     for blob in sources:
         lower = (blob or "").lower()
-        for pattern in patterns:
-            match = re.search(pattern, lower)
-            if match:
-                return max(1, min(int(match.group(1)), 1000))
+        for pattern, cap in patterns:
+            for match in re.finditer(pattern, lower):
+                if model_prefix.search(lower[: match.start()][-24:]):
+                    continue
+                return max(1, min(int(match.group(1)), cap, 1000))
     return 1
 
 

@@ -8,9 +8,10 @@ from .core.config import settings
 from .core.database import engine, Base, migrate_sqlite_schema
 from .models.vendor import VendorAdvice  # noqa: F401  # register vendor_advice table
 from .models.buyer import BuyerMemory  # noqa: F401  # register buyer_memories table
+from .models.chat import ChatFeedback  # noqa: F401  # register chat_feedback table
 from .models.business import BuyerBusiness, BusinessClient, ClientRequest  # noqa: F401
 from .models import bisonbook as _bisonbook_models  # noqa: F401  # register bb_* tables
-from .api import auth, products, vendors, chat, quotations, admin, bisonbook, businesses
+from .api import auth, products, vendors, chat, quotations, admin, bisonbook, businesses, contact
 
 # Configure logging
 logging.basicConfig(
@@ -22,6 +23,20 @@ logger = logging.getLogger(__name__)
 # Create database tables
 Base.metadata.create_all(bind=engine)
 migrate_sqlite_schema()
+
+try:
+    from .core.database import SessionLocal
+    from .services.product_service import purge_seeded_demo_catalog
+
+    _db = SessionLocal()
+    try:
+        purged = purge_seeded_demo_catalog(_db)
+        if purged:
+            logger.info("Removed %s seeded demo catalog row(s)", purged)
+    finally:
+        _db.close()
+except Exception as exc:
+    logger.warning("Demo catalog purge skipped: %s", exc)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -74,6 +89,7 @@ app.include_router(quotations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(businesses.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
 app.include_router(bisonbook.router, prefix=settings.API_V1_PREFIX)
+app.include_router(contact.router, prefix=settings.API_V1_PREFIX)
 
 uploads_dir = Path("uploads")
 uploads_dir.mkdir(parents=True, exist_ok=True)

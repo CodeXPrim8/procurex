@@ -335,6 +335,21 @@ export const chatAPI = {
     return String(response.data?.text || '').trim()
   },
 
+  sendFeedback: async (payload: {
+    rating?: 'up' | 'down' | null
+    content: string
+    session_id?: string | number | null
+    message_id?: number | null
+  }) => {
+    const response = await api.post('/chat/feedback', {
+      rating: payload.rating || null,
+      content: payload.content,
+      session_id: payload.session_id == null ? undefined : String(payload.session_id),
+      message_id: payload.message_id || undefined,
+    })
+    return response.data as { rating: 'up' | 'down' | null }
+  },
+
   speak: async (text: string, voice?: string) => {
     const response = await api.post(
       '/chat/speak',
@@ -442,6 +457,12 @@ export const quotationAPI = {
 
   convert: async (quotationId: number, kind: 'invoice' | 'receipt') => {
     const response = await api.post(`/quotations/${quotationId}/convert`, { kind })
+    void cloudWorkspace().then(({ upsertQuotations }) => upsertQuotations([response.data]))
+    return response.data
+  },
+
+  markPaid: async (quotationId: number) => {
+    const response = await api.post(`/quotations/${quotationId}/mark-paid`)
     void cloudWorkspace().then(({ upsertQuotations }) => upsertQuotations([response.data]))
     return response.data
   },

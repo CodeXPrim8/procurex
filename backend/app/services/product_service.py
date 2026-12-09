@@ -53,360 +53,47 @@ def unique_product_sku(db: Session, base: str) -> str:
         n += 1
     return f"{sku[:31]}-{uuid.uuid4().hex[:8].upper()}"
 
-DEMO_CATALOG = [
-    {
-        "name": "Dell Latitude 5540",
-        "sku": "PX-LT-DELL-5540",
-        "category": "Laptop",
-        "description": "14-inch business laptop for office work, reporting, and travel.",
-        "specifications": {"ram": "16GB", "storage": "512GB SSD", "processor": "Intel Core i7", "screen_size": "14 inch"},
-        "price": 1150000,
-        "stock": 12,
-    },
-    {
-        "name": "HP EliteBook 840 G10",
-        "sku": "PX-LT-HP-840",
-        "category": "Laptop",
-        "description": "Premium 14-inch laptop for professional and executive use.",
-        "specifications": {"ram": "16GB", "storage": "512GB SSD", "processor": "Intel Core i7", "screen_size": "14 inch"},
-        "price": 1280000,
-        "stock": 8,
-    },
-    {
-        "name": "Lenovo ThinkPad E14 Gen 5",
-        "sku": "PX-LT-LEN-E14",
-        "category": "Laptop",
-        "description": "Durable office laptop with strong keyboard and battery life.",
-        "specifications": {"ram": "8GB", "storage": "256GB SSD", "processor": "AMD Ryzen 5", "screen_size": "14 inch"},
-        "price": 780000,
-        "stock": 15,
-    },
-    {
-        "name": "Apple MacBook Air 13 M3",
-        "sku": "PX-LT-APL-M3",
-        "category": "Laptop",
-        "description": "Lightweight laptop for design, documentation, and executive mobility.",
-        "specifications": {"ram": "16GB", "storage": "256GB SSD", "processor": "Apple M3", "screen_size": "13.6 inch"},
-        "price": 1850000,
-        "stock": 4,
-    },
-    {
-        "name": "Samsung Galaxy A55 5G",
-        "sku": "PX-PH-SAM-A55",
-        "category": "Phone",
-        "description": "Android business phone with a strong camera and long battery life.",
-        "specifications": {"ram": "8GB", "storage": "256GB"},
-        "price": 485000,
-        "stock": 20,
-    },
-    {
-        "name": "Tecno Camon 30",
-        "sku": "PX-PH-TEC-C30",
-        "category": "Phone",
-        "description": "Affordable Android phone for field staff and everyday communication.",
-        "specifications": {"ram": "8GB", "storage": "256GB"},
-        "price": 245000,
-        "stock": 30,
-    },
-    {
-        "name": "Apple iPhone 15",
-        "sku": "PX-PH-APL-15",
-        "category": "Phone",
-        "description": "Flagship iPhone for management and customer-facing roles.",
-        "specifications": {"ram": "6GB", "storage": "128GB"},
-        "price": 1250000,
-        "stock": 6,
-    },
-    {
-        "name": "Infinix Note 40",
-        "sku": "PX-PH-INF-N40",
-        "category": "Phone",
-        "description": "Budget Android phone with fast charging for high-volume staff kits.",
-        "specifications": {"ram": "8GB", "storage": "256GB"},
-        "price": 198000,
-        "stock": 25,
-    },
-    {
-        "name": "HP 24-inch Full HD Monitor",
-        "sku": "PX-MN-HP-24",
-        "category": "Monitor",
-        "description": "24-inch office monitor for accounting, admin, and general workstation use.",
-        "specifications": {"screen_size": "24 inch", "resolution": "1920x1080"},
-        "price": 185000,
-        "stock": 18,
-    },
-    {
-        "name": "Logitech MK270 Wireless Keyboard and Mouse",
-        "sku": "PX-AC-LOG-MK270",
-        "category": "Accessories",
-        "description": "Reliable wireless keyboard and mouse set for office desks.",
-        "specifications": {"connectivity": "Wireless"},
-        "price": 28000,
-        "stock": 40,
-    },
-]
 
-EXTENDED_DEMO_CATALOG = [
-    {
-        "name": "StockFlow Inventory Cloud",
-        "sku": "PX-SW-INV-CLOUD",
-        "category": "Software",
-        "description": "Cloud inventory software for shops and warehouses. Track stock, low-level alerts, purchase orders, and multi-location counts.",
-        "specifications": {
-            "solves": "Inventory and stock control",
-            "platform": "Web",
-            "license": "SaaS subscription",
-            "deployment": "Cloud",
-        },
-        "price": 45000,
-        "stock": 99,
-    },
-    {
-        "name": "LedgerLite Accounting",
-        "sku": "PX-SW-ACC-LEDGER",
-        "category": "Software",
-        "description": "Accounting and invoicing software for SMEs. Invoices, payroll, expense tracking, and Naira reports.",
-        "specifications": {
-            "solves": "Accounting, invoicing, payroll",
-            "platform": "Web, Windows",
-            "license": "SaaS subscription",
-            "deployment": "Cloud",
-        },
-        "price": 38000,
-        "stock": 99,
-    },
-    {
-        "name": "ClientHub CRM",
-        "sku": "PX-SW-CRM-HUB",
-        "category": "Software",
-        "description": "CRM for sales teams. Capture leads, follow up customers, and see the pipeline on web and mobile.",
-        "specifications": {
-            "solves": "Customer and sales pipeline management",
-            "platform": "Web, Android, iOS",
-            "license": "SaaS subscription",
-            "deployment": "Cloud",
-        },
-        "price": 52000,
-        "stock": 99,
-    },
-    {
-        "name": "ShopTill POS",
-        "sku": "PX-SW-POS-TILL",
-        "category": "Software",
-        "description": "Point of sale software for retail and restaurants. Sales, receipts, and daily cash-up.",
-        "specifications": {
-            "solves": "In-store sales and receipts",
-            "platform": "Windows, Android",
-            "license": "One-time license",
-            "deployment": "On-premise or cloud",
-        },
-        "price": 95000,
-        "stock": 40,
-    },
-    {
-        "name": "Company Website Design & Build",
-        "sku": "PX-SV-WEB-SITE",
-        "category": "Service",
-        "description": "Custom company website: design, mobile-friendly pages, contact forms, and handover training.",
-        "specifications": {
-            "service_type": "Website",
-            "deliverable": "Up to 8-page company website",
-            "timeline": "2–4 weeks",
-            "includes": "Design, development, 30-day support",
-        },
-        "price": 350000,
-        "stock": 8,
-    },
-    {
-        "name": "Mobile App Development",
-        "sku": "PX-SV-APP-MOBILE",
-        "category": "Service",
-        "description": "Custom Android and iOS app for your business workflow, with admin dashboard and launch support.",
-        "specifications": {
-            "service_type": "Mobile app",
-            "deliverable": "Android + iOS app and admin dashboard",
-            "timeline": "6–12 weeks",
-            "includes": "UX, development, testing, 60-day support",
-        },
-        "price": 2500000,
-        "stock": 4,
-    },
-    {
-        "name": "Custom Software Development",
-        "sku": "PX-SV-SOFT-CUSTOM",
-        "category": "Service",
-        "description": "Bespoke software to solve an operations problem: portals, internal tools, and integrations.",
-        "specifications": {
-            "service_type": "Custom software",
-            "deliverable": "Scoped web system with source handover",
-            "timeline": "4–16 weeks",
-            "includes": "Discovery, build, training, 90-day support",
-        },
-        "price": 1800000,
-        "stock": 5,
-    },
-]
-
-
-def ensure_demo_catalog(db: Session) -> None:
-    """Seed a verified catalog so procurement chat can answer from real stock."""
-    if db.query(Product).count() > 0:
-        return
-
-    vendor = db.query(Vendor).order_by(Vendor.id.asc()).first()
-    if not vendor:
-        claimed_ids = [row[0] for row in db.query(Vendor.user_id).all()]
-        user_query = db.query(User)
-        if claimed_ids:
-            user_query = user_query.filter(~User.id.in_(claimed_ids))
-        vendor_user = user_query.order_by(User.id.asc()).first()
-        if not vendor_user:
-            return
-        vendor = Vendor(
-            user_id=vendor_user.id,
-            company_name=vendor_user.full_name or "ProcureX Marketplace",
-            verification_status=VerificationStatus.VERIFIED,
-        )
-        db.add(vendor)
-        db.flush()
-    elif not vendor.company_name:
-        vendor.company_name = "ProcureX Marketplace"
-
-    for item in DEMO_CATALOG:
-        product = Product(
-            name=item["name"],
-            sku=item["sku"],
-            category=item["category"],
-            description=item["description"],
-            specifications=item["specifications"],
-            base_price=item["price"],
-        )
-        db.add(product)
-        db.flush()
-        db.add(
-            VendorProduct(
-                vendor_id=vendor.id,
-                product_id=product.id,
-                stock_quantity=item["stock"],
-                price=item["price"],
-                is_active=True,
-            )
-        )
-    db.commit()
-
-
-def ensure_searchable_demo_listings(db: Session) -> Vendor:
-    """Keep seeded PX-* listings on a verified host if the original vendor was later rejected."""
+def purge_seeded_demo_catalog(db: Session) -> int:
+    """Remove the seeded ProcureX Marketplace host and any listings still on it."""
+    removed = 0
     marketplace = db.query(Vendor).filter(Vendor.company_name == "ProcureX Marketplace").first()
     if not marketplace:
-        email = "marketplace@procurex.local"
-        host = db.query(User).filter(User.email == email).first()
-        if not host:
-            host = User(
-                email=email,
-                hashed_password="!",
-                full_name="ProcureX Marketplace",
-                role=UserRole.VENDOR,
-                is_active=False,
-            )
-            db.add(host)
-            db.flush()
-        marketplace = Vendor(
-            user_id=host.id,
-            company_name="ProcureX Marketplace",
-            country="NG",
-            verification_status=VerificationStatus.VERIFIED,
-            verification_notes="Platform host for seeded catalog listings.",
+        host = db.query(User).filter(User.email == "marketplace@procurex.local").first()
+        if host:
+            marketplace = db.query(Vendor).filter(Vendor.user_id == host.id).first()
+    if not marketplace:
+        return 0
+
+    listings = db.query(VendorProduct).filter(VendorProduct.vendor_id == marketplace.id).all()
+    product_ids = {listing.product_id for listing in listings if listing.product_id}
+    for listing in listings:
+        db.delete(listing)
+        removed += 1
+
+    for product_id in product_ids:
+        still_listed = (
+            db.query(VendorProduct)
+            .filter(VendorProduct.product_id == product_id, VendorProduct.vendor_id != marketplace.id)
+            .count()
         )
-        db.add(marketplace)
-        db.flush()
-    elif marketplace.verification_status != VerificationStatus.VERIFIED:
-        marketplace.verification_status = VerificationStatus.VERIFIED
-
-    demo_ids = [row[0] for row in db.query(Product.id).filter(Product.sku.like("PX-%")).all()]
-    if demo_ids:
-        listings = db.query(VendorProduct).filter(VendorProduct.product_id.in_(demo_ids)).all()
-        for listing in listings:
-            host = listing.vendor
-            verified = (
-                host
-                and host.verification_status == VerificationStatus.VERIFIED
-                and not getattr(host, "verification_revoked_at", None)
-            )
-            if verified:
-                continue
-            listing.vendor_id = marketplace.id
-            listing.is_active = True
-        db.commit()
-    return marketplace
-
-
-def ensure_extended_catalog(db: Session) -> None:
-    """Add software and service listings even if hardware catalog already exists."""
-    ensure_demo_catalog(db)
-    vendor = ensure_searchable_demo_listings(db)
-    if not vendor:
-        return
-    existing = {sku for (sku,) in db.query(Product.sku).all()}
-    added = False
-    for item in EXTENDED_DEMO_CATALOG:
-        if item["sku"] in existing:
+        if still_listed:
             continue
-        product = Product(
-            name=item["name"],
-            sku=item["sku"],
-            category=item["category"],
-            description=item["description"],
-            specifications=item["specifications"],
-            base_price=item["price"],
-        )
-        db.add(product)
-        db.flush()
-        db.add(
-            VendorProduct(
-                vendor_id=vendor.id,
-                product_id=product.id,
-                stock_quantity=item["stock"],
-                price=item["price"],
-                delivery_mode="remote" if item["category"] == "Service" else None,
-                is_active=True,
-            )
-        )
-        added = True
-    if added:
-        db.commit()
+        product = db.query(Product).filter(Product.id == product_id).first()
+        if product:
+            db.delete(product)
+            removed += 1
+
+    host = db.query(User).filter(User.id == marketplace.user_id).first()
+    db.delete(marketplace)
+    removed += 1
+    if host and (host.email or "").lower() == "marketplace@procurex.local":
+        db.delete(host)
+        removed += 1
+    db.commit()
+    return removed
 
 
-SEARCH_STOPWORDS = {
-    "what", "whats", "show", "me", "available", "find", "products", "product",
-    "under", "below", "in", "stock", "do", "you", "have", "the", "a", "an",
-    "need", "want", "looking", "for", "something", "that", "will", "solve",
-    "problem", "help", "please", "can", "get", "who", "build", "to", "i",
-    "am", "is", "are", "of", "or", "and", "with", "my", "our", "any", "some",
-    "this", "those", "these", "like", "about", "from", "one", "ones", "buy",
-    "purchase", "quote", "quotation", "price", "prices", "cost", "budget",
-    "naira", "ngn", "usd", "hello", "hi", "hey", "ok", "okay", "yes", "no",
-}
-
-CATEGORY_STOPWORDS = {
-    "laptop", "laptops", "notebook", "notebooks", "computer", "computers",
-    "phone", "phones", "smartphone", "smartphones", "mobile", "mobiles",
-    "tablet", "tablets", "monitor", "monitors", "screen", "desktop",
-    "printer", "printers", "server", "servers", "keyboard", "keyboards", "mouse",
-    "mice", "storage", "ssd", "hdd", "router", "switch", "networking",
-    "accessory", "accessories", "software", "softwares", "saas", "application",
-    "applications", "service", "services", "website", "websites",
-}
-
-# Pasted spec sheets include these labels. They are not product identity.
-SPEC_LABEL_TOKENS = {
-    "ram", "memory", "storage", "processor", "cpu", "gpu", "screen", "size",
-    "display", "resolution", "connectivity", "license", "platform", "deployment",
-    "solves", "type", "deliverable", "timeline", "includes", "spec", "specs",
-    "specification", "specifications", "capacity", "model", "brand", "gb", "tb",
-    "inch", "inches", "hertz", "hz", "core", "cores", "gen", "generation",
-    "screen_size", "hard", "drive", "disk",
-}
 
 
 def _normalize_search_text(text: str) -> str:
@@ -614,7 +301,6 @@ def search_products(
     limit: int = 20
 ) -> List[Dict[str, Any]]:
     """Search products by keywords, pasted specs, and category, ranking exact matches first."""
-    ensure_extended_catalog(db)
     text_query = (search_query.query or "").strip()
     tokens = distinctive_search_tokens(text_query)
     brand = (search_query.brand or "").strip() or None

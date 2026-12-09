@@ -8,6 +8,7 @@ from ..api.dependencies import get_current_user
 from ..models.user import User
 from ..models.quotation import Quotation
 from ..schemas.quotation import QuotationCreate, QuotationResponse, QuotationUpdate, QuotationSend, QuotationConvert
+from ..services.mailer import MailerError
 from ..services.quotation_service import (
     create_quotation,
     generate_quotation_pdf,
@@ -17,6 +18,7 @@ from ..services.quotation_service import (
     load_quotation,
     serialize_quotation,
     convert_quotation,
+    mark_quotation_paid,
     quotation_kind,
 )
 
@@ -110,6 +112,15 @@ async def convert_quotation_endpoint(
     return _out(convert_quotation(db, current_user, quotation_id, payload.kind))
 
 
+@router.post("/{quotation_id}/mark-paid", response_model=QuotationResponse)
+async def mark_quotation_paid_endpoint(
+    quotation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _out(mark_quotation_paid(db, current_user, quotation_id))
+
+
 @router.post("/{quotation_id}/send")
 async def send_quotation(
     quotation_id: int,
@@ -125,7 +136,7 @@ async def send_quotation(
             to=[str(item) for item in (body.to or [])] or None,
             cc=[str(item) for item in (body.cc or [])] or None,
         )
-    except RuntimeError as e:
+    except (RuntimeError, MailerError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail="Failed to send quotation email") from e

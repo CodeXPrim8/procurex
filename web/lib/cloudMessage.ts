@@ -5,6 +5,7 @@ const META_MARK = '\n<!--PX:'
 export type CloudMessageExtra = {
   quotation?: any
   product_results?: any[]
+  feedback?: 'up' | 'down' | null
 }
 
 function stripMeta(text: string) {
@@ -26,6 +27,7 @@ export function decodeCloudContent(raw: string | null | undefined): {
       content: text.slice(0, idx),
       quotation: extra?.quotation,
       product_results: extra?.product_results,
+      feedback: extra?.feedback === 'up' || extra?.feedback === 'down' ? extra.feedback : undefined,
     }
   } catch {
     return { content: text }
@@ -34,11 +36,14 @@ export function decodeCloudContent(raw: string | null | undefined): {
 
 export function encodeCloudContent(content: string, extra?: CloudMessageExtra | null) {
   const text = String(content || '')
-  if (!extra?.quotation && !extra?.product_results?.length) return text
+  if (!extra?.quotation && !extra?.product_results?.length && extra?.feedback !== 'up' && extra?.feedback !== 'down') {
+    return text
+  }
   try {
     return `${text}${META_MARK}${JSON.stringify({
       quotation: extra.quotation || undefined,
       product_results: extra.product_results || undefined,
+      feedback: extra.feedback === 'up' || extra.feedback === 'down' ? extra.feedback : undefined,
     })}-->`
   } catch {
     return text
@@ -51,18 +56,22 @@ export function extraFromApiMessage(message: any): CloudMessageExtra {
     return {
       quotation: message?.quotation,
       product_results: message?.product_results,
+      feedback: message?.feedback === 'up' || message?.feedback === 'down' ? message.feedback : undefined,
     }
   }
   try {
     const meta = typeof raw === 'string' ? JSON.parse(raw) : raw
+    const feedback = meta?.feedback || message?.feedback
     return {
       quotation: meta?.quotation || message?.quotation,
       product_results: meta?.product_results || message?.product_results,
+      feedback: feedback === 'up' || feedback === 'down' ? feedback : undefined,
     }
   } catch {
     return {
       quotation: message?.quotation,
       product_results: message?.product_results,
+      feedback: message?.feedback === 'up' || message?.feedback === 'down' ? message.feedback : undefined,
     }
   }
 }

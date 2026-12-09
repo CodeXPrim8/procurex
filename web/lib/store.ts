@@ -20,6 +20,7 @@ interface ChatMessage {
   content: string
   metadata?: string
   quotation?: any
+  feedback?: 'up' | 'down' | null
 }
 
 interface ChatSession {

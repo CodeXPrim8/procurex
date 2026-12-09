@@ -2,8 +2,6 @@ import os
 from typing import List, Optional
 from decimal import Decimal
 from datetime import datetime, timedelta
-import smtplib
-from email.message import EmailMessage
 from sqlalchemy.orm import Session, joinedload, object_session
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -18,6 +16,7 @@ from ..models.business import BuyerBusiness, BusinessClient, ClientRequest
 from ..schemas.quotation import QuotationCreate, QuotationItemCreate, QuotationUpdate
 from ..core.config import settings
 from .business_service import get_business
+from .mailer import send_email
 
 
 QUOTE_COVER_NOTE = "Please find the attached quotation for your kind review."
@@ -611,12 +610,42 @@ def convert_quotation(db: Session, user, quotation_id: int, kind: str) -> Quotat
     if not quotation.source_number:
         quotation.source_number = quotation.quotation_number
     quotation.document_kind = target
-    quotation.paid_at = quotation.paid_at or datetime.utcnow()
-    quotation.status = "paid"
     quotation.quotation_number = _unique_document_number(
         db, _retitle_number(quotation.quotation_number, target), quotation.id
     )
     quotation.notes = cover_for_kind(quotation.notes, target)
+    if target == "receipt":
+        # A receipt means payment was collected.
+        quotation.paid_at = quotation.paid_at or datetime.utcnow()
+        quotation.status = "paid"
+    else:
+        # Invoice is a bill — do not unlock deal internals until marked paid.
+        quotation.paid_at = None
+        quotation.status = "issued"
+    db.commit()
+    quotation = load_quotation(db, quotation.id, user.id)
+    try:
+        generate_quotation_pdf(quotation, get_quotation_pdf_path(quotation.id))
+        quotation.pdf_url = get_quotation_pdf_path(quotation.id)
+        db.commit()
+    except Exception:
+        pass
+    return load_quotation(db, quotation.id, user.id)
+
+
+def mark_quotation_paid(db: Session, user, quotation_id: int) -> Quotation:
+    """Record that the customer paid an invoice (or quote converted after payment)."""
+    quotation = load_quotation(db, quotation_id, user.id)
+    kind = quotation_kind(quotation)
+    if kind == "receipt" and quotation.paid_at:
+        return quotation
+    if kind == "quote":
+        raise HTTPException(
+            status_code=400,
+            detail="Convert this quote to an invoice first, then mark it paid — or convert directly to a receipt after payment.",
+        )
+    quotation.paid_at = quotation.paid_at or datetime.utcnow()
+    quotation.status = "paid"
     db.commit()
     quotation = load_quotation(db, quotation.id, user.id)
     try:
@@ -952,55 +981,29 @@ def _ensure_quotation_pdf(quotation: Quotation) -> str:
 
 
 def send_quotation_email(quotation: Quotation, to: Optional[List[str]] = None, cc: Optional[List[str]] = None) -> list:
-    if not settings.SMTP_HOST:
-        raise RuntimeError("SMTP_HOST is not configured")
-    if not settings.SMTP_FROM_EMAIL:
-        raise RuntimeError("SMTP_FROM_EMAIL is not configured")
     recipients = _email_list(to) or quote_recipients(quotation)
     copies = _email_list(cc) if cc is not None else _email_list(quotation.cc_emails)
-    if not recipients:
-        raise RuntimeError("Add at least one recipient email before sending this quotation.")
-
     pdf_path = _ensure_quotation_pdf(quotation)
     business = getattr(quotation, "business", None)
-    sender_name = (business.name if business else None) or "ProcureX"
-
+    sender_name = (business.name if business else None) or settings.SMTP_FROM_NAME or "ProcureX"
     doc_meta = quotation_meta(quotation)
-    msg = EmailMessage()
-    msg["Subject"] = f"{doc_meta['noun'].title()} {quotation.quotation_number} — {sender_name}"
-    msg["From"] = settings.SMTP_FROM_EMAIL
-    msg["To"] = ", ".join(recipients)
-    if copies:
-        msg["Cc"] = ", ".join(copies)
-
     body = quote_cover_note(quotation.notes, quotation_kind(quotation))
-    body_lines = [
-        f"Dear {quotation.customer_name or 'Customer'},",
-        "",
-        body,
-        "",
-        "Best regards,",
-        sender_name,
-    ]
-    msg.set_content("\n".join(body_lines))
-
     with open(pdf_path, "rb") as handle:
         pdf_bytes = handle.read()
-    msg.add_attachment(
-        pdf_bytes,
-        maintype="application",
-        subtype="pdf",
-        filename=f"{quotation.quotation_number}.pdf",
+    return send_email(
+        subject=f"{doc_meta['noun'].title()} {quotation.quotation_number} — {sender_name}",
+        body="\n".join(
+            [
+                f"Dear {quotation.customer_name or 'Customer'},",
+                "",
+                body,
+                "",
+                "Best regards,",
+                sender_name,
+            ]
+        ),
+        to=recipients,
+        cc=copies,
+        from_name=sender_name,
+        attachments=[(f"{quotation.quotation_number}.pdf", pdf_bytes, "application/pdf")],
     )
-
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-        server.ehlo()
-        try:
-            server.starttls()
-            server.ehlo()
-        except Exception:
-            pass
-        if settings.SMTP_USER and settings.SMTP_PASSWORD:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.send_message(msg)
-    return recipients

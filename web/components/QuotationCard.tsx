@@ -164,7 +164,7 @@ export function ChatQuoteCard({ quotation }: QuotationCardProps) {
           {busy ? 'Preparing PDF…' : 'Download PDF'}
         </button>
         <Link
-          href={Boolean(quotation.paid_at) || documentKind(quotation) !== 'quote' ? `/quotations/${quotation.id}#deal` : `/quotations/${quotation.id}`}
+          href={Boolean(quotation.paid_at) ? `/quotations/${quotation.id}#deal` : `/quotations/${quotation.id}`}
           className="inline-flex items-center min-h-11 px-3.5 py-2 rounded-lg border border-[#3d3d3d] text-sm text-[#ececec] hover:bg-[#353535]"
         >
           View {documentNoun(quotation)}
@@ -177,7 +177,7 @@ export function ChatQuoteCard({ quotation }: QuotationCardProps) {
 export default function QuotationCard({ quotation }: QuotationCardProps) {
   const [totalLabel, setTotalLabel] = useState('')
   const kind = documentKind(quotation)
-  const paid = Boolean(quotation.paid_at) || kind !== 'quote'
+  const paid = Boolean(quotation.paid_at)
   const badge = kind !== 'quote' ? kind : quotation.status
   const statusColors = {
     draft: 'default',

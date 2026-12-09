@@ -19,12 +19,14 @@ type NavLink = {
 const vendorLinks: NavLink[] = [
   { href: '/vendor', label: 'Dashboard', icon: Package, view: 'vendor' },
   { href: '/chat', label: 'Chat', icon: MessageSquare, view: 'buyer' },
+  { href: '/products', label: 'Catalog', icon: Package },
   { href: '/businesses', label: 'Businesses', icon: Building2 },
   { href: '/quotations', label: 'Quotations', icon: FileText },
 ]
 
 const buyerLinks: NavLink[] = [
   { href: '/chat', label: 'Chat', icon: MessageSquare },
+  { href: '/products', label: 'Catalog', icon: Package },
   { href: '/businesses', label: 'Businesses', icon: Building2 },
   { href: '/quotations', label: 'Quotations', icon: FileText },
   { href: '/upgrade', label: 'Plans', icon: Star },
@@ -32,6 +34,7 @@ const buyerLinks: NavLink[] = [
 
 const superAdminLinks: NavLink[] = [
   { href: '/chat', label: 'Chat', icon: MessageSquare },
+  { href: '/products', label: 'Catalog', icon: Package },
   { href: '/businesses', label: 'Businesses', icon: Building2 },
   { href: '/quotations', label: 'Quotations', icon: FileText },
   { href: '/vendor', label: 'Dashboard', icon: Package },

@@ -17,8 +17,8 @@ router = APIRouter(prefix="/products", tags=["products"])
 async def search_products_endpoint(
     q: str = Query(..., description="Search query"),
     category: str = Query(None, description="Product category"),
-    min_price: int = Query(None, description="Minimum price in cents"),
-    max_price: int = Query(None, description="Maximum price in cents"),
+    min_price: int = Query(None, description="Minimum price in major currency units (e.g. NGN)"),
+    max_price: int = Query(None, description="Maximum price in major currency units (e.g. NGN)"),
     country: Optional[str] = Query(None, description="Buyer country (ISO alpha-2) when not saved on the account"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)

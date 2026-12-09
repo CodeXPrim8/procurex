@@ -2,18 +2,16 @@
 from __future__ import annotations
 
 import io
-import smtplib
 from datetime import date, datetime, timedelta
-from email.message import EmailMessage
 from typing import List, Optional
 
 from sqlalchemy.orm import Session, joinedload
 
-from ...core.config import settings
 from ...models.bisonbook import BBCustomer, BBPayment, SalesDocument, SalesLine
 from ...models.vendor import Vendor
 from ..vendor_onboarding import can_charge_vat, effective_vat_rate
 from . import inventory, ledger
+from ..mailer import MailerError, send_email
 from .common import BisonBookError, get_settings, money, naira, to_date
 from .storage import access_url, save_vendor_bytes
 
@@ -468,32 +466,24 @@ def email_document(db: Session, vendor: Vendor, doc: SalesDocument, to: Optional
     recipient = (to or doc.customer_email or "").strip()
     if not recipient:
         raise BisonBookError("Add the customer's email address first.")
-    if not settings.SMTP_HOST or not settings.SMTP_FROM_EMAIL:
-        raise BisonBookError("Email is not configured on this server yet. Download the PDF and send it yourself.")
     data = store_pdf(db, vendor, doc)
     label = "Quotation" if doc.kind == "quote" else "Invoice"
-    msg = EmailMessage()
-    msg["Subject"] = f"{label} {doc.number} from {vendor.company_name}"
-    msg["From"] = settings.SMTP_FROM_EMAIL
-    msg["To"] = recipient
-    msg.set_content("\n".join([
-        f"Dear {doc.customer_name},",
-        "",
-        f"Please find attached {label.lower()} {doc.number} for {naira(doc.total)}.",
-        "",
-        f"Regards,\n{vendor.company_name}",
-    ]))
-    msg.add_attachment(data, maintype="application", subtype="pdf", filename=f"{doc.number}.pdf")
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-        server.ehlo()
-        try:
-            server.starttls()
-            server.ehlo()
-        except Exception:
-            pass
-        if settings.SMTP_USER and settings.SMTP_PASSWORD:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.send_message(msg)
+    try:
+        send_email(
+            subject=f"{label} {doc.number} from {vendor.company_name}",
+            body="\n".join([
+                f"Dear {doc.customer_name},",
+                "",
+                f"Please find attached {label.lower()} {doc.number} for {naira(doc.total)}.",
+                "",
+                f"Regards,\n{vendor.company_name}",
+            ]),
+            to=[recipient],
+            from_name=vendor.company_name,
+            attachments=[(f"{doc.number}.pdf", data, "application/pdf")],
+        )
+    except MailerError as exc:
+        raise BisonBookError(str(exc)) from exc
     if doc.kind == "quote" and doc.status == "draft":
         doc.status = "sent"
     return recipient

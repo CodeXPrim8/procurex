@@ -1,7 +1,7 @@
-const LIVE_SUPABASE_URL = 'https://tbxqhxxdshfylyxmsflw.supabase.co'
+const LIVE_SUPABASE_URL = 'https://hgjuebpraxnmrmgogebr.supabase.co'
 const STALE_PROJECT_REFS = new Set([
   'placeholder',
-  'hgjuebpraxnmrmgogebr',
+  'tbxqhxxdshfylyxmsflw',
   'eugnepzbjrvqmzldhrql',
 ])
 

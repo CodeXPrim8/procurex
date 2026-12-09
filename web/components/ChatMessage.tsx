@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { User, Volume2, Copy, Share2, Check, ArrowUpRight } from 'lucide-react'
+import { User, Volume2, Copy, Share2, Check, ArrowUpRight, ThumbsUp, ThumbsDown } from 'lucide-react'
 import Logo from '@/components/Logo'
 import { ChatQuoteCard } from '@/components/QuotationCard'
 import { decodeCloudContent } from '@/lib/cloudMessage'
@@ -13,11 +13,13 @@ interface ChatMessageProps {
  content: string
  metadata?: string
  quotation?: any
+ feedback?: 'up' | 'down' | null
  }
  onSpeak?: (content: string) => void
  showActions?: boolean
  onFollowUp?: (text: string) => void
  followUpDisabled?: boolean
+ onFeedback?: (rating: 'up' | 'down') => void
 }
 
 function quotationFromMessage(message: ChatMessageProps['message']) {
@@ -108,9 +110,11 @@ export default function ChatMessage({
  showActions = false,
  onFollowUp,
  followUpDisabled = false,
+ onFeedback,
 }: ChatMessageProps) {
  const decoded = decodeCloudContent(message.content)
  const sourceText = decoded.content
+ const feedback = message.feedback || decoded.feedback
  const isUser = message.role === 'user'
  const [copied, setCopied] = useState(false)
  const followUps = !isUser ? extractFollowUps(sourceText) : { body: sourceText, steps: [] }
@@ -187,9 +191,37 @@ export default function ChatMessage({
  {!isUser && sourceText && (
  <div
  className={`mt-1.5 flex items-center gap-1 text-[#8e8e8e] transition-opacity ${
- showActions ? 'opacity-100' : 'opacity-0 md:group-hover:opacity-100'
+ showActions || onFeedback ? 'opacity-100' : 'opacity-0 md:group-hover:opacity-100'
  }`}
  >
+ {onFeedback && (
+ <>
+ <button
+ type="button"
+ onClick={() => onFeedback('up')}
+ className={`p-1.5 rounded-lg hover:bg-white/5 ${
+ feedback === 'up' ? 'text-[#19C37D]' : 'hover:text-white'
+ }`}
+ title="Helpful"
+ aria-label="Mark reply helpful"
+ aria-pressed={feedback === 'up'}
+ >
+ <ThumbsUp className="w-4 h-4" />
+ </button>
+ <button
+ type="button"
+ onClick={() => onFeedback('down')}
+ className={`p-1.5 rounded-lg hover:bg-white/5 ${
+ feedback === 'down' ? 'text-[#f87171]' : 'hover:text-white'
+ }`}
+ title="Not helpful"
+ aria-label="Mark reply not helpful"
+ aria-pressed={feedback === 'down'}
+ >
+ <ThumbsDown className="w-4 h-4" />
+ </button>
+ </>
+ )}
  <button
  type="button"
  onClick={() => void copyText()}

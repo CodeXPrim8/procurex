@@ -7,6 +7,7 @@ import { authAPI, vendorsAPI } from '@/lib/api'
 import { useStore } from '@/lib/store'
 import { mapSupabaseUser, persistVendorProfile } from '@/lib/auth'
 import { showToast } from '@/lib/toast'
+import { isUnreachableAuthError, messageForAuthError, supabaseAuthReachable } from '@/lib/authErrors'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Logo from '@/components/Logo'
@@ -307,41 +308,14 @@ export default function RegisterPage() {
  cause: error?.cause
  })
  
- // Provide more helpful error messages
- let message = 'Registration failed. Please try again.'
- 
- if (error?.message) {
- message = error.message
- 
- // Common Supabase errors
- if (error.message.includes('User already registered') || error.message.includes('already registered')) {
- message = 'This email is already registered. Please sign in instead.'
- } else if (error.message.includes('Invalid email') || error.message.includes('invalid email')) {
- message = 'Please enter a valid email address.'
- } else if (error.message.includes('Password') || error.message.includes('password')) {
- message = 'Password must be at least 6 characters long.'
- } else if (error.message.includes('Supabase environment variables')) {
- message = 'Server configuration error. Please contact support.'
- } else if (error.message.includes('network') || error.message.includes('fetch') || error.message.includes('Network') || error.message.includes('Failed to fetch')) {
- // More specific network error messages
- if (error.message.includes('Failed to fetch') || error.code === 'ERR_NETWORK' || error.message.includes('ERR_NAME_NOT_RESOLVED') || error.message.includes('could not be resolved')) {
- message = 'Cannot connect to Supabase. Your Supabase project appears to be paused or deleted.\n\nTo fix this:\n1. Go to https://supabase.com/dashboard\n2. Check if your project is paused → Click "Restore"\n3. If project is deleted → Create a new project\n4. Update .env.local with new credentials\n5. Restart the server\n\nSee FIX-SUPABASE-NOW.md for detailed instructions.'
- } else {
- message = 'Network error. Please check your internet connection and try again.'
+ let reachable: boolean | null = null
+ if (isUnreachableAuthError(error)) {
+   reachable = await supabaseAuthReachable()
  }
- } else if (error.message.includes('JWT') || error.message.includes('API key') || error.message.includes('Invalid API key')) {
- message = 'Supabase API key is invalid. Please check your .env.local file and restart the server.'
- } else if (error.message.includes('timeout') || error.message.includes('Timeout')) {
- message = 'Request timed out. Supabase may be slow or unreachable. Please try again.'
- }
- } else if (error?.error_description) {
- message = error.error_description
- } else if (error?.response?.data?.detail) {
- message = error.response.data.detail
- } else if (error?.name === 'AuthApiError') {
- message = `Supabase authentication error: ${error.message || 'Please check your Supabase configuration.'}`
- }
- 
+ const passwordIssue = /password/i.test(String(error?.message || '')) && !isUnreachableAuthError(error)
+ const message = passwordIssue
+   ? 'Password must be at least 6 characters long.'
+   : messageForAuthError(error, reachable, 'Registration failed. Please try again.')
  showToast(message, 'error')
  } finally {
  setIsLoading(false)
@@ -365,7 +339,7 @@ export default function RegisterPage() {
  </Link>
  </p>
  </div>
- <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+ <form className="mt-8 space-y-6" method="post" onSubmit={handleSubmit}>
  <div className="space-y-4">
  <Input
  label="Full Name"

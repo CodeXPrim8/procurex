@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 from typing import Optional, List
 from pathlib import Path
@@ -58,8 +59,20 @@ class Settings(BaseSettings):
     # Supabase
     SUPABASE_URL: Optional[str] = None
     SUPABASE_ANON_KEY: Optional[str] = None
+    SUPABASE_PUBLISHABLE_KEY: Optional[str] = None
     SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    SUPABASE_SECRET_KEY: Optional[str] = None
     SUPABASE_JWKS_URL: Optional[str] = None
+
+    @model_validator(mode="after")
+    def fill_supabase_key_aliases(self):
+        if not self.SUPABASE_ANON_KEY:
+            self.SUPABASE_ANON_KEY = self.SUPABASE_PUBLISHABLE_KEY
+        if not self.SUPABASE_SERVICE_ROLE_KEY:
+            self.SUPABASE_SERVICE_ROLE_KEY = self.SUPABASE_SECRET_KEY
+        if not self.SMTP_PASSWORD:
+            self.SMTP_PASSWORD = self.RESEND_API_KEY
+        return self
     
     # CORS - Allow frontend origins
     # Can be a list or JSON string from .env
@@ -121,6 +134,8 @@ class Settings(BaseSettings):
     SMTP_USER: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
     SMTP_FROM_EMAIL: Optional[str] = None
+    SMTP_FROM_NAME: str = "ProcureX"
+    RESEND_API_KEY: Optional[str] = None
     
     class Config:
         env_file = str(BACKEND_DIR / ".env")

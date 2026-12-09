@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum as SQLEnum, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -38,6 +38,23 @@ class ChatMessage(Base):
 
     # Relationships
     session = relationship("ChatSession", back_populates="messages")
+
+
+class ChatFeedback(Base):
+    """Thumbs up/down on an assistant reply, keyed to the signed-in buyer."""
+
+    __tablename__ = "chat_feedback"
+    __table_args__ = (UniqueConstraint("user_id", "content_key", name="chat_feedback_user_content"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    session_key = Column(String, nullable=True, index=True)
+    message_id = Column(Integer, nullable=True)
+    rating = Column(String, nullable=False)  # up | down
+    content_key = Column(String, nullable=False, index=True)
+    content = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 

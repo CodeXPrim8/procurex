@@ -57,7 +57,7 @@ import {
   subscribeCloudChats,
   updateCloudSession,
 } from '@/lib/cloudChats'
-import { extraFromApiMessage } from '@/lib/cloudMessage'
+import { decodeCloudContent, extraFromApiMessage } from '@/lib/cloudMessage'
 import { loadWorkspace, readLastChatId, rememberLastChatId, upsertQuotations } from '@/lib/cloudWorkspace'
 
 const GUEST_CHATS_KEY = 'temp_chat_sessions'
@@ -160,17 +160,6 @@ function sessionMatchesQuery(session: any, query: string, label: string) {
   )
 }
 
-function catalogPriceRangeLabel(minNgn = 30000, maxNgn = 80000) {
-  const { currency, locale, localPerNgn } = getDisplayCurrencyNow()
-  const fmt = (amount: number) =>
-    new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount * localPerNgn)
-  return `${fmt(minNgn)}–${fmt(maxNgn)}`
-}
-
 function isHearMeUtterance(text: string) {
   return /\b(can you hear me|are you there|you hear me|why aren'?t you responding|not responding)\b/i.test(text)
 }
@@ -181,98 +170,26 @@ function isShortGreeting(text: string) {
   return /^(hello|hi|hey|good morning|good afternoon|good evening|greetings|howdy)([,.!?\s]*)$/i.test(spoken)
 }
 
-function cannedAssistantReply(userMessage: string, options: { guest?: boolean; priceRange?: string } = {}) {
+function guestGateReply(userMessage: string) {
   const lowerMessage = (userMessage || '').toLowerCase().trim()
-  const guest = Boolean(options.guest)
-  const priceRange = options.priceRange || catalogPriceRangeLabel()
 
   if (isHearMeUtterance(lowerMessage)) {
-    return guest
-      ? 'Yes, I can hear you. Tell me the product and budget. Login if you want live catalog prices.'
-      : 'Yes, I can hear you. Tell me the product and budget and I will take the next step.'
+    return 'Yes, I can hear you. Sign in to search live catalog prices and issue quotes.'
   }
 
   if (isShortGreeting(lowerMessage)) {
-    return "Hello! I'm ProcureX, your AI procurement assistant. I can help you find IT products, compare prices, check availability, and connect you with verified vendors. What are you looking for today?"
-  }
-
-  if (lowerMessage.includes('how are you') || lowerMessage.includes("how's it going") || lowerMessage.includes('how do you do')) {
-    return "I'm doing great, thank you for asking! I'm here and ready to help you with your IT procurement needs. What can I assist you with today?"
+    return "Hello! I'm ProcureX. Sign in to search verified vendor stock, compare live prices, and generate formal quotes."
   }
 
   if (/^(thanks?|thank you|appreciate it)$/i.test(lowerMessage) || lowerMessage.startsWith('thank')) {
-    return guest
-      ? "You're very welcome! I'm happy to help. To access pricing and vendor information, please login to your account. Is there anything else I can help with?"
-      : "You're very welcome! I'm happy to help. Is there anything else you'd like to know about our products or services?"
+    return "You're welcome. Sign in when you're ready for live catalog search and quotations."
   }
 
-  if (guest) {
-    if (lowerMessage.includes('product') || lowerMessage.includes('laptop') || lowerMessage.includes('phone') || lowerMessage.includes('tablet') || lowerMessage.includes('monitor') || lowerMessage.includes('software') || lowerMessage.includes('website')) {
-      return "I can help you find IT products! However, to see real-time pricing, availability, and vendor information, please login to your account. Once logged in, I'll instantly show you matching products with prices, stock levels, and verified vendor details. Would you like to login now?"
-    }
-    if (lowerMessage.includes('quote') || lowerMessage.includes('quotation')) {
-      return 'I can generate professional quotations for you! To create and export quotations, please login to your ProcureX account. After logging in, I can help you build detailed quotes with product specifications, pricing, and vendor information.'
-    }
-    if (lowerMessage.includes('vendor') || lowerMessage.includes('supplier')) {
-      return "ProcureX connects you with verified vendors for IT products. After you login, I can show you vendor profiles, contact information, product catalogs, and stock availability. This helps ensure you're working with trusted suppliers."
-    }
-    if (lowerMessage.includes('what can you') || lowerMessage.includes('help me') || lowerMessage.includes('what do you do')) {
-      return "I'm ProcureX, your AI procurement assistant! Here's what I can help you with:\n\n🔍 **Product Discovery**: Find IT products matching your requirements\n💰 **Pricing Information**: Get current prices from verified vendors\n📊 **Availability Checks**: Check stock levels in real-time\n🏢 **Vendor Connections**: Connect with verified suppliers\n📄 **Quotation Generation**: Create professional procurement quotes\n\nTo access these features, please login to your account. What would you like to know?"
-    }
-      return "I'm here to help with IT procurement! I can assist you with:\n\n• Finding IT products (laptops, phones, tablets, accessories)\n• Software that solves a business problem\n• Services such as websites and custom apps\n• Comparing prices and specifications\n• Checking availability and stock levels\n• Connecting with verified vendors\n• Generating quotations\n\nTo access pricing and vendor information, please login to your account. What would you like to know?"
-  }
+  return 'Live catalog pricing, stock, and quotations require a signed-in account. Please log in, then ask for the product, quantity, and budget.'
+}
 
-  if (
-    lowerMessage.includes('software') ||
-    lowerMessage.includes('saas') ||
-    /\bapps?\b/.test(lowerMessage) ||
-    lowerMessage.includes('crm') ||
-    (lowerMessage.includes('manage') && (lowerMessage.includes('inventory') || lowerMessage.includes('payroll') || lowerMessage.includes('invoice') || lowerMessage.includes('sales')))
-  ) {
-    return guest
-      ? 'I can help you find software for that. Login to see live tools, prices, and vendors that match the problem you described.'
-      : 'I can search software that solves that problem. Tell me the workflow you want to fix (inventory, payroll, invoicing, CRM) and a budget if you have one.'
-  }
-
-  if (
-    lowerMessage.includes('website') ||
-    lowerMessage.includes('web design') ||
-    lowerMessage.includes('web development') ||
-    lowerMessage.includes('app development') ||
-    /build (me )?(a |an )?(website|app|software)/.test(lowerMessage)
-  ) {
-    return guest
-      ? 'Vendors here also offer services like websites and custom apps. Login to see who can build it and starting prices.'
-      : 'I can find vendors who build websites, apps, and custom software. Tell me what you need built and any timeline or budget.'
-  }
-
-  if (lowerMessage.includes('laptop') || lowerMessage.includes('computer') || lowerMessage.includes('notebook')) {
-    if (lowerMessage.includes('12') || lowerMessage.includes('kid') || lowerMessage.includes('child') || lowerMessage.includes('son') || lowerMessage.includes('daughter')) {
-      return `I can help you find the perfect laptop! For a 12-year-old, I'd recommend:\n\n**Educational Laptops (Budget-friendly):**\n• 13-15 inch screen size\n• 8GB RAM minimum\n• 256GB storage\n• Intel Core i3/i5 or AMD Ryzen 3/5\n• Lightweight for carrying to school\n\n**Key Considerations:**\n• Durability and build quality\n• Good battery life\n• Suitable for schoolwork, light gaming, and creative projects\n• Parental controls and safety features\n\n**Price Range:** ${priceRange}\n\nWould you like me to show you specific laptop models that match these criteria? I can search our catalog for verified vendors with current pricing and availability.`
-    }
-    return `I can help you find the perfect laptop! To recommend the best option, I need to know:\n\n• What will you primarily use it for? (work, gaming, school, creative tasks)\n• Budget range\n• Any specific requirements? (screen size, RAM, storage, portability)\n\nOnce you share these details, I'll search our catalog and show you matching laptops with prices, specifications, and vendor information. What's your budget range?`
-  }
-
-  if (lowerMessage.includes('phone') || lowerMessage.includes('smartphone') || lowerMessage.includes('mobile')) {
-    return 'I can help you find a suitable phone! To recommend the best options, tell me:\n\n• What features are important to you? (camera, battery life, performance)\n• Budget range\n• Brand preferences (if any)\n• Intended use (calls, social media, gaming, work)\n\nWould you like me to search for available phones with current pricing?'
-  }
-
-  if (
-    (/\b(products?|items?|buy)\b/.test(lowerMessage) || /\bpurchase\b/.test(lowerMessage)) &&
-    !/\bpurchase orders?\b/.test(lowerMessage)
-  ) {
-    return 'I can help you find IT products, software, and services! What specifically are you looking for?\n\n• Hardware (laptops, phones, tablets, monitors)\n• Software that solves a problem (inventory, payroll, CRM)\n• A service (website, mobile app, custom software)\n• Budget range\n• Quantity or timeline\n\nOnce you provide these details, I\'ll search our catalog and show you matching listings with real-time pricing and vendor information!'
-  }
-
-  if (lowerMessage.includes('price') || lowerMessage.includes('cost') || lowerMessage.includes('how much') || lowerMessage.includes('pricing')) {
-    return 'I can help you get pricing information! To provide accurate prices for IT products, I need to know:\n\n• What product are you interested in?\n• Any specific specifications or brand preferences?\n• Quantity needed?\n\nOnce you provide these details, I\'ll search our database and show you current prices from verified vendors along with availability.'
-  }
-
-  if (lowerMessage.includes('what can you') || lowerMessage.includes('help me') || lowerMessage.includes('what do you do') || lowerMessage.includes('capabilities')) {
-    return "I'm ProcureX, your AI procurement assistant! Here's what I can help you with:\n\n🔍 **Product Discovery**: Find IT products matching your requirements\n💰 **Pricing Information**: Get current prices from verified vendors\n📊 **Availability Checks**: Check stock levels in real-time\n🏢 **Vendor Connections**: Connect with verified suppliers\n📄 **Quotation Generation**: Create professional procurement quotes\n📋 **Product Comparison**: Compare specifications and prices\n✨ **Smart Recommendations**: Get AI-powered product suggestions\n\nJust tell me what you're looking for, and I'll help you find it quickly!"
-  }
-
-  return "I'm with you. What product, quantity, or budget should I use next?"
+function assistantUnavailableReply() {
+  return 'I could not reach the live procurement assistant just now. Please try again in a moment — I will not invent prices or stock.'
 }
 
 function makeLocalSession() {
@@ -566,7 +483,7 @@ export default function ChatPage() {
     role: 'user' | 'assistant' | 'system',
     content: string,
     title?: string,
-    extra?: { quotation?: any; product_results?: any[] } | null
+    extra?: { quotation?: any; product_results?: any[]; feedback?: 'up' | 'down' | null } | null
   ) => {
     if (!isAuthenticated || !isCloudSessionId(session?.id) || !content) return
     try {
@@ -578,6 +495,35 @@ export default function ChatPage() {
       console.error('Failed to sync chat:', error)
     }
   }
+  const handleReplyFeedback = async (index: number, message: any, rating: 'up' | 'down') => {
+    if (!isAuthenticated) {
+      showToast('Log in so ProcureX can learn from that rating.', 'warning')
+      return
+    }
+    const next = message.feedback === rating ? null : rating
+    const text = decodeCloudContent(message.content).content
+    const extra = extraFromApiMessage(message)
+    setMessages((prev) => prev.map((item, i) => (i === index ? { ...item, feedback: next } : item)))
+    const session = currentSessionRef.current
+    if (session && isCloudSessionId(session.id) && text) {
+      void persistAccountMessage(session, 'assistant', text, session.title, {
+        quotation: message.quotation || extra.quotation,
+        product_results: extra.product_results,
+        feedback: next,
+      })
+    }
+    try {
+      await chatAPI.sendFeedback({
+        rating: next,
+        content: text,
+        session_id: session?.id,
+        message_id: typeof message.id === 'number' ? message.id : undefined,
+      })
+    } catch {
+      showToast('Could not save that rating.', 'error')
+    }
+  }
+
   persistLiveAssistantRef.current = () => {
     const session = currentSessionRef.current
     const text = liveAssistantRef.current
@@ -1948,7 +1894,7 @@ export default function ChatPage() {
         setSessions(persistGuestSessions(updatedSession))
 
       // Generate helpful AI-like response based on query
-        const response = cannedAssistantReply(userMessage, { guest: true })
+        const response = guestGateReply(userMessage)
         
           const assistantMsg = { role: 'assistant' as const, content: response }
           addMessage(assistantMsg)
@@ -2006,7 +1952,7 @@ export default function ChatPage() {
         return
       }
 
-      // Fallback to REST API with live generate, then canned scripts
+      // Fallback to REST API with live generate; no invented catalog replies
       console.log('WebSocket not available, using REST API fallback')
       const sendChat = session || chat
       
@@ -2075,10 +2021,10 @@ export default function ChatPage() {
       }
 
       try {
-        await applyAssistant(cannedAssistantReply(userMessage, { guest: false }))
+        await applyAssistant(assistantUnavailableReply())
       } catch (apiError: any) {
         console.error('API error:', apiError)
-        await applyAssistant(cannedAssistantReply(userMessage, { guest: false }))
+        await applyAssistant(assistantUnavailableReply())
       }
     } catch (error: any) {
         console.error('Failed to send message:', error)
@@ -2721,6 +2667,11 @@ export default function ChatPage() {
                     : undefined
                 }
                 followUpDisabled={false}
+                onFeedback={
+                  message.role === 'assistant'
+                    ? (rating) => void handleReplyFeedback(index, message, rating)
+                    : undefined
+                }
               />
               </div>
               )
